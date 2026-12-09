@@ -1,0 +1,22 @@
+# Python & Virtual Environment
+backend/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Node & Frontend Build
+frontend/node_modules/
+frontend/dist/
+
+# Local Runtime Data & Evidence Storage
+sentinelfs.db
+storage/
+backend/storage/
+*.log
+*.tsbuildinfo
+
+# Environment / OS
+.env
+.env.*
+.DS_Store
+Thumbs.db
