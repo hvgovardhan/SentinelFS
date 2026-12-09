@@ -19,7 +19,7 @@ SentinelFS is a read-only digital storage forensics platform designed to inspect
   - Type vs. filesystem mismatches & out-of-bounds / CRC32 errors (`MEDIUM` / `HIGH`)
   - Significant unallocated regions (`INFO` / `LOW`)
   - Deleted filesystem remnants inside unallocated space (`MEDIUM`)
-- **Interactive Forensic Workbench**: Floating Command Dock UI with an asymmetric Bento overview, proportional interactive Disk Map, Master-Detail partition inspector, filterable findings, and one-click ReportLab PDF export.
+- **Interactive Forensic Workbench**: Floating Command Dock UI with an asymmetric Bento overview, proportional interactive Disk Map, Master-Detail partition inspector, **Raw Sector Hex & ASCII Viewer** (`512`-byte LBA inspection), filterable findings, **Forensic Audit Trail** timeline, and one-click ReportLab PDF export.
 
 ---
 
@@ -78,7 +78,7 @@ backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 
 Start the FastAPI server:
 ```powershell
-backend\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
+backend\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 --reload
 ```
 > **Scanning Local Windows Drives (`C:`, `D:`, `PhysicalDrive0`)**: Windows requires elevated privileges to read raw disk sectors. Launch the backend command above from **PowerShell as Administrator** to enable direct local drive scanning.
 
@@ -129,6 +129,7 @@ npm --prefix frontend run build
 | `POST /api/investigations/{id}/analyze` | Trigger background read-only forensic analysis |
 | `GET /api/investigations/{id}/partitions` | Retrieve parsed partitions and encryption results |
 | `GET /api/investigations/{id}/findings` | Retrieve rule-based anomaly findings & recommendations |
+| `GET /api/investigations/{id}/sector?lba=0` | Read a 512-byte sector in read-only mode (Hex + ASCII) |
 | `GET /api/investigations/{id}/integrity` | Re-verify SHA-256 integrity |
 | `GET /api/investigations/{id}/report` | Download generated forensic PDF report |
 
