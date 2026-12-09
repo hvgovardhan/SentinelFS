@@ -99,3 +99,18 @@ export interface LocalDrivesResponse {
   is_admin: boolean;
   drives: LocalDrive[];
 }
+
+export interface SectorHexRow {
+  offset: string;
+  hex_bytes: string;
+  ascii_text: string;
+}
+
+export interface SectorViewResponse {
+  investigation_id: string;
+  lba: number;
+  sector_size: number;
+  total_sectors: number;
+  byte_offset: number;
+  rows: SectorHexRow[];
+}

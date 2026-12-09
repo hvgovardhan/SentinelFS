@@ -5,6 +5,7 @@ import type {
   Investigation,
   LocalDrivesResponse,
   Partition,
+  SectorViewResponse,
 } from '../types/forensics';
 
 const API_BASE = '/api';
@@ -113,6 +114,13 @@ export const api = {
       body: JSON.stringify({ device_path: devicePath, label }),
     });
     return handleResponse<Investigation>(res);
+  },
+
+  async getSector(id: string, lba: number): Promise<SectorViewResponse> {
+    const res = await fetch(
+      `${API_BASE}/investigations/${encodeURIComponent(id)}/sector?lba=${encodeURIComponent(lba)}`
+    );
+    return handleResponse<SectorViewResponse>(res);
   },
 };
 

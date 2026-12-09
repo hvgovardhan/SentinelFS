@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Play, Download, ShieldCheck, AlertCircle, Lock, Info, HardDrive } from 'lucide-react';
+import { Play, Download, ShieldCheck, AlertCircle, Lock, Info, HardDrive, ChevronLeft, ChevronRight } from 'lucide-react';
 import type {
   Finding,
   Investigation,
   Partition,
+  SectorViewResponse,
   UnallocatedRegion,
 } from '../types/forensics';
 import { api, formatBytes } from '../services/api';
@@ -17,7 +18,7 @@ interface DiskAnalyzerPageProps {
   onRefresh: () => Promise<void>;
 }
 
-type InspectorTab = 'properties' | 'encryption' | 'findings';
+type InspectorTab = 'properties' | 'encryption' | 'findings' | 'hex';
 
 const ACCENT_BORDER: Record<string, string> = {
   normal: 'border-l-emerald-400',
@@ -40,6 +41,24 @@ export const DiskAnalyzerPage: React.FC<DiskAnalyzerPageProps> = ({
   const [selectedUnallocated, setSelectedUnallocated] = useState<UnallocatedRegion | null>(null);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('properties');
   const [loading, setLoading] = useState(false);
+  const [hexLba, setHexLba] = useState<number>(0);
+  const [sectorData, setSectorData] = useState<SectorViewResponse | null>(null);
+  const [hexError, setHexError] = useState<string | null>(null);
+  const [hexLoading, setHexLoading] = useState(false);
+
+  const loadSector = async (invId: string, lba: number) => {
+    setHexLoading(true);
+    setHexError(null);
+    try {
+      const res = await api.getSector(invId, Math.max(0, lba));
+      setSectorData(res);
+      setHexLba(res.lba);
+    } catch (err) {
+      setHexError(err instanceof Error ? err.message : 'Unable to read sector.');
+    } finally {
+      setHexLoading(false);
+    }
+  };
 
   const loadDetails = async (invId: string) => {
     setLoading(true);
@@ -78,6 +97,17 @@ export const DiskAnalyzerPage: React.FC<DiskAnalyzerPageProps> = ({
     }, 1500);
     return () => clearInterval(timer);
   }, [currentInv?.id, currentInv?.analysis_status]);
+
+  useEffect(() => {
+    if (currentInv?.id && inspectorTab === 'hex') {
+      const targetLba = selectedPartition
+        ? selectedPartition.start_sector
+        : selectedUnallocated
+        ? selectedUnallocated.start_lba
+        : hexLba;
+      loadSector(currentInv.id, targetLba);
+    }
+  }, [currentInv?.id, inspectorTab, selectedPartition?.id, selectedUnallocated?.start_lba]);
 
   const handleRunAnalysis = async () => {
     if (!currentInv) return;
@@ -282,7 +312,7 @@ export const DiskAnalyzerPage: React.FC<DiskAnalyzerPageProps> = ({
                 </div>
 
                 <div className="flex items-center gap-1 bg-black/35 p-1 rounded-xl border border-white/[0.06]">
-                  {(['properties', 'encryption', 'findings'] as InspectorTab[]).map((tab) => (
+                  {(['properties', 'encryption', 'findings', 'hex'] as InspectorTab[]).map((tab) => (
                     <button
                       key={tab}
                       type="button"
@@ -293,7 +323,7 @@ export const DiskAnalyzerPage: React.FC<DiskAnalyzerPageProps> = ({
                           : 'text-zinc-400 hover:text-zinc-200 border border-transparent'
                       }`}
                     >
-                      {tab}
+                      {tab === 'hex' ? 'Hex View' : tab}
                       {tab === 'findings' && partitionFindings.length > 0 && (
                         <span className="ml-1.5 px-1.5 py-0.2 rounded-full bg-rose-500/20 text-rose-300 text-[10px]">
                           {partitionFindings.length}
@@ -417,6 +447,96 @@ export const DiskAnalyzerPage: React.FC<DiskAnalyzerPageProps> = ({
                       </div>
                     ))
                   )}
+                </div>
+              )}
+
+              {inspectorTab === 'hex' && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => loadSector(currentInv.id, 0)}
+                        className="px-2 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] text-zinc-300 cursor-pointer"
+                      >
+                        MBR (0)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => loadSector(currentInv.id, 1)}
+                        className="px-2 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] text-zinc-300 cursor-pointer"
+                      >
+                        GPT (1)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => loadSector(currentInv.id, selectedPartition.start_sector)}
+                        className="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/20 text-[11px] text-emerald-300 cursor-pointer"
+                      >
+                        Part Start ({selectedPartition.start_sector})
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => loadSector(currentInv.id, Math.max(0, hexLba - 1))}
+                        className="p-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-300 cursor-pointer"
+                        title="Previous Sector"
+                      >
+                        <ChevronLeft className="h-3.5 w-3.5" />
+                      </button>
+                      <input
+                        type="number"
+                        min={0}
+                        value={hexLba}
+                        onChange={(e) => setHexLba(Math.max(0, Number(e.target.value) || 0))}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') loadSector(currentInv.id, hexLba);
+                        }}
+                        className="w-24 rounded-lg border border-white/10 bg-black/40 px-2 py-1 text-xs font-mono text-zinc-100 focus:outline-none focus:border-emerald-400"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => loadSector(currentInv.id, hexLba)}
+                        className="px-2 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] text-zinc-200 cursor-pointer"
+                      >
+                        Go
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => loadSector(currentInv.id, hexLba + 1)}
+                        className="p-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-300 cursor-pointer"
+                        title="Next Sector"
+                      >
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {hexError ? (
+                    <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+                      {hexError}
+                    </div>
+                  ) : hexLoading ? (
+                    <div className="p-6 text-center text-xs text-zinc-400">Reading raw sector...</div>
+                  ) : sectorData ? (
+                    <div className="rounded-xl border border-white/[0.07] bg-black/45 p-3 font-mono text-[11px] overflow-x-auto max-h-[300px] overflow-y-auto">
+                      <div className="text-zinc-500 mb-2 flex justify-between">
+                        <span>LBA {sectorData.lba.toLocaleString()} (Offset 0x{sectorData.byte_offset.toString(16).toUpperCase()})</span>
+                        <span>512 bytes</span>
+                      </div>
+                      <div className="space-y-0.5">
+                        {sectorData.rows.map((r) => (
+                          <div key={r.offset} className="flex gap-4 whitespace-pre leading-5 hover:bg-white/[0.03] px-1 rounded">
+                            <span className="text-emerald-400/80 select-none">{r.offset}</span>
+                            <span className="text-zinc-300">{r.hex_bytes.padEnd(47, ' ')}</span>
+                            <span className="text-amber-300/85 border-l border-white/10 pl-3">{r.ascii_text}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
               )}
             </div>

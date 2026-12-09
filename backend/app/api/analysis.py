@@ -6,10 +6,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.analysis.partition_analyzer import analyze_disk_image
+from app.core.image_reader import DiskImageReader
 from app.core.integrity import verify_integrity
 from app.core.local_drives import is_local_device_path
 from app.database.database import SessionLocal, get_db
@@ -18,6 +19,8 @@ from app.schemas.responses import (
     AnalysisLogResponse,
     FindingResponse,
     PartitionResponse,
+    SectorHexRow,
+    SectorViewResponse,
     StatusResponse,
 )
 
@@ -293,3 +296,53 @@ def get_findings(investigation_id: str, db: Session = Depends(get_db)):
         )
         for r in rows
     ]
+
+
+@router.get("/{investigation_id}/sector", response_model=SectorViewResponse)
+def read_raw_sector(
+    investigation_id: str,
+    lba: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    """Read a single 512-byte sector in read-only mode and return Hex + ASCII rows."""
+    inv = db.query(Investigation).filter(Investigation.id == investigation_id).first()
+    if not inv:
+        raise HTTPException(status_code=404, detail="Investigation not found.")
+
+    target = inv.internal_path if is_local_device_path(inv.internal_path) else Path(inv.internal_path)
+    try:
+        with DiskImageReader(target) as reader:
+            if reader.total_sectors == 0 or lba >= reader.total_sectors:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"LBA {lba} is out of bounds (total sectors: {reader.total_sectors}).",
+                )
+            data = reader.read_sectors(lba, 1)
+            total_sectors = reader.total_sectors
+            sector_size = reader.sector_size
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to read sector {lba}: {exc}") from exc
+
+    rows: List[SectorHexRow] = []
+    for offset in range(0, len(data), 16):
+        chunk = data[offset : offset + 16]
+        hex_str = " ".join(f"{b:02X}" for b in chunk)
+        ascii_str = "".join(chr(b) if 32 <= b <= 126 else "." for b in chunk)
+        rows.append(
+            SectorHexRow(
+                offset=f"0x{offset:04X}",
+                hex_bytes=hex_str,
+                ascii_text=ascii_str,
+            )
+        )
+
+    return SectorViewResponse(
+        investigation_id=inv.id,
+        lba=lba,
+        sector_size=sector_size,
+        total_sectors=total_sectors,
+        byte_offset=lba * sector_size,
+        rows=rows,
+    )

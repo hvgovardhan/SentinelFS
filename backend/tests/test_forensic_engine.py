@@ -119,6 +119,14 @@ def test_end_to_end_api_workflow(tmp_path: Path):
         assert integ.status_code == 200
         assert integ.json()["integrity_status"] == "VERIFIED"
 
+        # Sector hex viewer check (LBA 1 = GPT header)
+        sec = client.get(f"/api/investigations/{inv_id}/sector?lba=1")
+        assert sec.status_code == 200
+        sec_data = sec.json()
+        assert sec_data["sector_size"] == 512
+        assert len(sec_data["rows"]) == 32
+        assert "EFI PART" in sec_data["rows"][0]["ascii_text"]
+
         # PDF report download
         pdf = client.get(f"/api/investigations/{inv_id}/report")
         assert pdf.status_code == 200

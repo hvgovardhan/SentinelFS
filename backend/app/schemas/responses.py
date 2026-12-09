@@ -91,3 +91,18 @@ class IntegrityResponse(BaseModel):
     post_analysis_sha256: Optional[str] = None
     integrity_status: str
     note: str
+
+
+class SectorHexRow(BaseModel):
+    offset: str
+    hex_bytes: str
+    ascii_text: str
+
+
+class SectorViewResponse(BaseModel):
+    investigation_id: str
+    lba: int
+    sector_size: int
+    total_sectors: int
+    byte_offset: int
+    rows: List[SectorHexRow]
