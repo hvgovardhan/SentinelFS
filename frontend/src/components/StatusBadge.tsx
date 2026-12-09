@@ -38,17 +38,23 @@ export const AnalysisStatusBadge: React.FC<{ status: string }> = ({ status }) =>
 export const IntegrityBadge: React.FC<{ status: string }> = ({ status }) => {
   if (status === 'VERIFIED') {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300 border border-emerald-400/20 backdrop-blur-sm">
+      <span
+        title="Pre- and post-analysis SHA-256 digests match (evidence unmodified)"
+        className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300 border border-emerald-400/20 backdrop-blur-sm"
+      >
         <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-        Verified
+        Hash Verified
       </span>
     );
   }
   if (status === 'VERIFICATION FAILED') {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-300 border border-rose-400/25 backdrop-blur-sm">
+      <span
+        title="Post-analysis SHA-256 digest does not match ingestion digest"
+        className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-300 border border-rose-400/25 backdrop-blur-sm"
+      >
         <AlertTriangle className="h-3.5 w-3.5 text-rose-400" />
-        Verification Failed
+        Hash Mismatch
       </span>
     );
   }

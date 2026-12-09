@@ -41,7 +41,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   activeCaseName,
 }) => {
   return (
-    <header className="sticky top-0 z-30 pt-4 px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 pt-4 pb-2 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-[#09090B] via-[#09090B]/90 to-transparent">
       <div className="max-w-[1400px] mx-auto rounded-2xl glass-panel px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
         {/* Brand */}
         <div className="flex items-center gap-3">
